@@ -42,7 +42,7 @@ api.MapPost("/scans", async (HttpRequest request,FrontendCatalog catalog,Cancell
         using var db=Open(); using var cmd=db.CreateCommand();
         cmd.CommandText="INSERT INTO reports(id,scan) VALUES($id,$scan)";
         cmd.Parameters.AddWithValue("$id",id); cmd.Parameters.AddWithValue("$scan",JsonSerializer.Serialize(scan)); cmd.ExecuteNonQuery();
-        return Results.Ok(new {id,scan});
+        return Results.Ok(new {id,scan,draft=Planner.Draft(scan)});
     } catch(ScanLimitException ex) {
         return Results.BadRequest(ex.Message);
     } catch(Exception ex) when(ex is InvalidDataException or XmlException or NotSupportedException or ArgumentException) {

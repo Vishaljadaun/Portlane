@@ -1,4 +1,4 @@
-record MigrationTask(string Id, string Project, string Kind, string Title, string Action, string[] Checks, string[] Evidence);
+record MigrationTask(string Id, string Project, string Kind, string Title, string Action, string[] Checks, string[] Evidence, int? Wave = null);
 
 static class MigrationTasks
 {
@@ -44,6 +44,9 @@ static class MigrationTasks
             };
             tasks.Add(new($"T{tasks.Count+1}", project ?? group.First().Path, kind, $"{scope} · {title}", action, [check, other], group.Select(f=>f.Id).ToArray()));
         }
-        return tasks;
+        var stages = scan.Architecture?.Stages.ToDictionary(s => s.Path, s => s.Wave);
+        if (stages == null) return tasks;
+        return tasks.Select(t => stages.TryGetValue(t.Project, out int wave)
+            ? t with { Wave = wave } : t).ToList();
     }
 }

@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 record Finding(string Id, string Title, string Category, string Path, int Line, string Excerpt, string? Project = null, string? Subject = null, Upgrade? Upgrade = null, Assessment? Assessment = null, string? Context = null, Replacement? Preview = null);
-record Scan(string Name, int Files, List<Finding> Findings, List<ProjectInfo>? Projects = null, List<FileCoverage>? Coverage = null, UsageMap? Usage = null);
+record Scan(string Name, int Files, List<Finding> Findings, List<ProjectInfo>? Projects = null, List<FileCoverage>? Coverage = null, UsageMap? Usage = null, ProjectGraph? Architecture = null);
 record ProjectInfo(string Path, string Kind);
 
 class ScanLimitException(string message) : Exception(message) { }
@@ -18,6 +18,7 @@ static class Scanner
         if (archive.Entries.Count > 1500) throw new ScanLimitException("Limit the archive to 1,500 entries.");
         var findings = new List<Finding>();
         var projects = new List<ProjectInfo>();
+        var graph = new ProjectGraphBuilder();
         var entryPoints = new HashSet<string>();
         var mvcFiles = new HashSet<string>();
         var frontend = new FrontendScanner(releases);
@@ -100,7 +101,11 @@ static class Scanner
                 {
                     using var xml = XmlReader.Create(new StringReader(source), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
                     var doc = XDocument.Load(xml, LoadOptions.SetLineInfo);
-                    if (ext == ".csproj") projects.Add(new(path, DetectKind(doc, path)));
+                    if (ext == ".csproj")
+                    {
+                        projects.Add(new(path, DetectKind(doc, path)));
+                        graph.Inspect(path, doc);
+                    }
                     foreach (var el in doc.Descendants())
                     {
                         var tag = el.Name.LocalName;
@@ -153,7 +158,7 @@ static class Scanner
             Project = Owner(f.Path), Assessment = ReportReview.Assess(f),
             Context = ReportReview.Context(contexts.TryGetValue(f.Path, out var content) && f.Line <= content.Length ? content[f.Line-1] : f.Excerpt)
         }).ToList();
-        return new(name, files, assessed, projects, coverage, usage.Resolve(paths, Owner));
+        return new(name, files, assessed, projects, coverage, usage.Resolve(paths, Owner), graph.Build(projects));
     }
 
     static string DetectKind(XDocument doc, string path)

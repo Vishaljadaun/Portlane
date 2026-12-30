@@ -165,6 +165,71 @@ def review_fixture():
     print("Validated file coverage, ordered MVC references, triage and finding preview using", review["source"])
     return path
 
+
+def architecture_fixture():
+    def project(*includes):
+        items = "".join(f'<ProjectReference Include="{ref}" />' for ref in includes)
+        return ('<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">'
+                '<PropertyGroup><TargetFrameworkVersion>v4.8</TargetFrameworkVersion></PropertyGroup>'
+                f'<ItemGroup>{items}</ItemGroup></Project>')
+
+    files = {
+        "Core/Lib.csproj": project(),
+        "Data/Store.csproj": project(r"..\Core\Lib.csproj"),
+        "App/Web.csproj": project("../Data/./Store.csproj", "../Core/Lib.csproj", "../Core/Lib.csproj"),
+        "Legacy/A.csproj": project("B.csproj", "../Core/Lib.csproj"),
+        "Legacy/B.csproj": project("A.csproj"),
+        "Legacy/Caller.csproj": project("B.csproj"),
+        "Self.csproj": project("Self.csproj"),
+        "ZZ.csproj": project("App/Web.csproj"),
+        "Review.csproj": project("../Outside.csproj", "$(Root)/Lib.csproj", "Absent.csproj",
+                                 "Core/lib.csproj", "C:\\build\\Lib.csproj").replace(
+            "</ItemGroup>", '<ProjectReference Condition="true" Include="ZZ.csproj" /></ItemGroup>'),
+    }
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as z:
+        for path, xml in files.items():
+            z.writestr(path, xml)
+    calls = len(requests_seen)
+    result = scan(data.getvalue())
+    assert len(requests_seen) == calls, "A scan must work without contacting AI"
+    report = result["scan"]
+    graph = report["architecture"]
+    stages = {s["path"]: s for s in graph["stages"]}
+    assert {p: s["wave"] for p, s in stages.items()} == {
+        "Core/Lib.csproj": 1, "Data/Store.csproj": 2, "App/Web.csproj": 3,
+        "Legacy/A.csproj": 2, "Legacy/B.csproj": 2, "Legacy/Caller.csproj": 3,
+        "Self.csproj": 1, "ZZ.csproj": 4, "Review.csproj": 1,
+    }, stages
+    cycle = stages["Legacy/A.csproj"]["cycle"]
+    assert cycle and cycle == stages["Legacy/B.csproj"]["cycle"]
+    assert stages["Self.csproj"]["cycle"] not in (None, cycle) and stages["Legacy/Caller.csproj"]["cycle"] is None
+    review = [e for e in graph["references"] if e["from"] == "Review.csproj"]
+    assert [e["status"] for e in review] == ["Outside archive", "Dynamic", "Unresolved", "Unresolved", "Outside archive", "Conditional"]
+    assert all(e["line"] == 1 for e in review) and not graph["truncated"]
+    assert review[0]["to"] is None and review[1]["to"] is None
+    findings = {f["id"]: f for f in report["findings"]}
+    def waves(phases):
+        ids = [fid for phase in phases for fid in phase["evidence"]]
+        assert sorted(ids) == sorted(findings)
+        return [stages[findings[fid]["project"]]["wave"] for fid in ids]
+    draft = waves(result["draft"]["phases"])
+    assert draft == sorted(draft)
+    # Stub chooses only the final project first. The resolver must restore all prerequisites.
+    generated = plan(result)
+    assert waves(generated) == draft
+    assert len(requests_seen) == calls + 1 and requests_seen[-1][-1]["Wave"] == 4
+    assert plan(result) == generated and len(requests_seen) == calls + 1
+    print("Project graph, coverage, baseline, constrained AI order, cycle handling and plan cache passed.")
+
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as z:
+        z.writestr("Empty.csproj", "<Project/>")
+        z.writestr("Large.csproj", project(*(["Empty.csproj"] * 2001)))
+    large = scan(data.getvalue())["scan"]["architecture"]
+    assert large["truncated"] and len(large["references"]) == 2000
+
+
 if "--review-only" in sys.argv:
     review_fixture()
     sys.exit(0)
@@ -189,12 +254,20 @@ assert {p["kind"] for p in retail["scan"]["projects"]} == {"Web application","Co
 retail_plan = json.dumps(plan(retail)).lower()
 assert "session" in retail_plan and "jquery" in retail_plan
 if not live:
+    # The offline map is a snapshot of this exact ZIP.
+    sample = Path("web/sample.js").read_text(encoding="utf-8")
+    expected = json.loads(sample.split("example.architecture = ",1)[1].split(";",1)[0])
+    assert retail["scan"]["architecture"] == expected
     frontend_plan = plan(frontend())
     assert any('data-bs-toggle' in p['action'] for p in frontend_plan)
     assert len(requests_seen) == 3
+    architecture_fixture()
     path = review_fixture()
     stub.shutdown()
     stub.server_close()
+    offline = scan(inventory())
+    assert len(offline["draft"]["phases"]) == 4
+    assert {fid for p in offline["draft"]["phases"] for fid in p["evidence"]} == {f["id"] for f in offline["scan"]["findings"]}
     fallback = post(path,b"",{})
     assert fallback["source"] == "Rule guidance" and fallback["edit"]["after"] == ".length"
 print("RetailDesk sample: session and frontend migration tasks present.")

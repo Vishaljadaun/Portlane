@@ -48,3 +48,19 @@ Findings have impact, confidence and a rationale. In Dependencies, follow litera
 Upload a baseline, choose **Compare revised ZIP** and keep the same internal folder structure. Comparison uses rule evidence, project, file and a hash of the original source line. The page tracks the current comparison until refresh. Missing or incompletely scanned files yield unverified findings. Export the report to retain the comparison.
 
 **Explain and preview fix** sends one finding's rule, location, approved replacement fragment, verification guidance and relationship labels to the configured provider. Portlane shows the provider's explanation and assumptions alongside a rule-backed fragment for supported edits. With insufficient edit evidence it requests more context. With an unavailable provider it displays rule guidance. The preview leaves uploaded code untouched.
+
+## Prioritising a revision
+
+Open the bundled sample, then select **High priority** to focus on findings with both high impact and high confidence. **Needs review** shows uncertain evidence. Changing groups resets the text and category filters. After comparing two ZIPs, open **Changes** to review the breakdown and download a Markdown summary for a pull request.
+
+The same comparison works offline with two JSON exports or two JSON responses from `POST /api/scans`. Preserve the same folder layout and use the same dependency catalogue for both scans.
+
+```sh
+node scripts/compare.cjs before.json after.json > review.md
+node scripts/compare.cjs before.json after.json --fail-on-new-high > review.md
+node tests/compare.cjs
+```
+
+The second command returns exit code 1 for new high-priority findings. Both commands return 2 for input errors and otherwise return 0. An unmatched finding in a partially analysed file is unverified, even when both scans have the same coverage limitation. Check unverified rows manually before accepting a migration.
+
+The Markdown includes file paths and rule titles. It omits source excerpts, configuration values and provider responses. Review filenames before sharing. Keep the input JSON private because it may include source code.

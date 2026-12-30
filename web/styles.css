@@ -13,3 +13,18 @@
 .pills,nav{display:flex;flex-wrap:wrap;gap:.35rem}.pills button,.review button,.compare{border:1px solid #8daaa2;border-radius:7px;background:#f2faf6;color:#173e36;padding:.45rem .7rem;cursor:pointer}
 .pills [aria-pressed=true]{background:#174e43;color:white}.compare{display:inline-block;position:relative;margin-block:.5rem}.path-btn{background:transparent;color:#146257;text-align:left;text-decoration:underline;border:0;overflow-wrap:anywhere;justify-self:start;cursor:pointer;padding:0}
 .diff{white-space:pre-wrap}.diff del,.diff ins{display:block;padding:.3rem;text-decoration:none}.diff del{background:#ffebe7;color:#682e22}.diff ins{background:#def5e9;color:#145b42}
+
+.priority-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.priority-picks button{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 9px;padding:11px 13px;border:1px solid #d6e2de;border-radius:10px;background:#f7faf9;color:#33564d;font-weight:600;font-size:13px;text-align:left;line-height:1.25}
+.priority-picks button b{font:700 20px/1.3 ui-monospace,monospace}
+.priority-picks button[aria-pressed=true],.download-md{background:#125548;border-color:#125548;color:white}
+.priority-picks button:hover{border-color:#287961}
+.change-hint{font-size:13px;color:#4d6565;margin:10px 0 12px}
+.change-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.change-title>div,.row>span:nth-child(2),.list,.filters>*{min-width:0;overflow-wrap:anywhere}
+.change-title p{margin:4px 0}
+.change-bar{display:flex;gap:2px;border-radius:9px;overflow:hidden;margin:20px 0 15px}
+.change-bar i{height:8px}
+.download-md{border:0;border-radius:9px;padding:10px 14px;font-size:14px;font-weight:650}
+.compare:focus-within{outline-color:#166157}
+@media(max-width:600px){.priority-picks button{padding:9px;font-size:12px;flex-direction:column;align-items:flex-start}.priority-picks{gap:5px}.filters input,.filters select{width:100%;flex:auto}.list{grid-template-columns:minmax(0,1fr)}.row{gap:8px;padding:9px 5px}}

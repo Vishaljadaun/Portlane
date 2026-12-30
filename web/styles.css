@@ -28,3 +28,54 @@
 .download-md{border:0;border-radius:9px;padding:10px 14px;font-size:14px;font-weight:650}
 .compare:focus-within{outline-color:#166157}
 @media(max-width:600px){.priority-picks button{padding:9px;font-size:12px;flex-direction:column;align-items:flex-start}.priority-picks{gap:5px}.filters input,.filters select{width:100%;flex:auto}.list{grid-template-columns:minmax(0,1fr)}.row{gap:8px;padding:9px 5px}}
+
+/* Project map and migration planning */
+nav{column-gap:clamp(12px,2vw,24px)}
+.map-invite,.task-meta,.effort-line,.ai-choice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.map-invite{border-top:1px solid #dae5e2;padding:13px 8px;color:#345a55;font-size:14px}
+.roadmap{overflow-wrap:anywhere;scroll-margin-top:16px;padding:clamp(16px,3vw,32px)}
+.roadmap .change-title>label,.assumptions label{display:grid;gap:5px;min-width:0;max-width:100%;font-size:13px;font-weight:600;color:#33524f}
+.roadmap select,.assumptions input{border:1px solid #b3c9c4;background:#fff;color:#183c36;font-size:14px;border-radius:8px;padding:9px;min-width:0;max-width:100%;width:100%}
+.roadmap select{width:min(100%,420px);text-overflow:ellipsis}
+.roadmap summary{color:#145f53;font-weight:650;cursor:pointer;min-height:30px;padding-block:5px}
+.roadmap summary:focus-visible{outline:3px solid #188981;outline-offset:2px}
+.map-canvas{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 7% minmax(0,1.15fr) 7% minmax(0,1fr);border:1px solid #d0e1dc;border-radius:15px;padding:clamp(15px,2.5vw,30px);margin-top:25px;background:radial-gradient(#c6dbd580 .95px,transparent 1.15px) 0 0 /16px 16px,#f1f7f5}
+.map-column h3{font-size:16px;color:#34534e;margin-bottom:10px}
+.map-column h3 span{font:700 13px/1.5 ui-monospace,monospace;color:#216357;margin-left:3px}
+.map-column p,.effort-note{font-size:13px;color:#425e58}
+.map-links{display:grid;gap:10px;max-height:400px;overflow:auto;padding:4px;margin:-4px;grid-template-columns:minmax(0,1fr)}
+.map-link{display:grid;text-align:left;gap:2px;min-width:0;overflow-wrap:anywhere;background:white;border:1px solid #bbd5ce;border-radius:10px;padding:12px 15px}
+.map-link:hover{border-color:#137d68}
+.map-link span,.map-link small{font-size:12px;color:#47645d}
+.map-link small:first-child,.map-focus small{font:700 11px/1.5 ui-monospace,monospace;color:#0e7061;text-transform:uppercase;letter-spacing:.08em}
+.map-focus{background:linear-gradient(130deg,#12373a,#15564c);border-radius:13px;color:white;padding:clamp(16px,2vw,26px);box-shadow:0 10px 22px #17463e1a}
+.map-focus small{color:#91eaca}.map-focus h3{margin:7px 0;font-size:clamp(20px,2vw,27px)}
+.map-focus p{color:#d4eee6;font-size:14px;margin:4px 0}
+.map-focus button{margin-top:12px;font-size:14px;max-width:100%}
+.map-arrow{text-align:center;color:#297967;font-size:clamp(22px,3vw,36px)}
+.graph-alert{margin-block:12px;background:#fff6e1;color:#634c21;border-left:4px solid #cb8e31;border-radius:6px;padding:12px 16px;font-size:14px}
+.graph-alert p{margin:5px 0}.graph-alert summary{color:inherit}
+.roadmap .file{margin-bottom:22px}
+.task-meta b{font:600 14px ui-monospace,monospace;color:#146858}
+.ai-choice{justify-content:flex-start;margin:20px 0}
+.ai-choice span{flex:1 1 320px;font-size:13px;color:#405e59}
+.effort{margin-top:20px;background:#eff8f4;border:1px solid #cde3d9;padding:clamp(14px,2vw,24px);border-radius:13px}
+.effort p{font-size:14px;color:#395c53;margin:4px 0}
+.effort .eyebrow{font-size:12px;margin:0}
+.effort strong{font-size:clamp(21px,3vw,30px);color:#13493d;letter-spacing:-.04em}
+.effort .effort-note{font-size:13px;max-width:36ch}
+.effort details{margin-top:12px;border-top:1px solid #cbded7;padding-top:8px;font-size:14px}
+.effort [role=alert]{color:#96361d}
+.assumptions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px;align-items:end}
+.assumptions button{grid-column:1/-1}
+@media(max-width:780px){
+  .map-canvas{grid-template-columns:minmax(0,1fr)}
+  .map-links{max-height:255px}
+  .map-arrow{transform:rotate(90deg);width:36px;justify-self:center;line-height:1.5}
+  .map-arrow:empty{height:15px}
+  .roadmap .change-title>label,.roadmap select{width:100%}
+  .assumptions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .roadmap .effort-note{max-width:none}
+  .split{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){nav{gap:3px 15px}nav button{padding:9px 0}.roadmap .ai-choice span{flex-basis:100%}}

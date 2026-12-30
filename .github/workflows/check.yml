@@ -1,5 +1,7 @@
 name: Build and smoke test
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -9,6 +11,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet publish server/Portlane.csproj -c Release -o /tmp/portlane
+      - name: Install the existing browser test dependency
+        run: npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund --ignore-scripts playwright-core@1.57.0
       - name: Verify sample scan and web entry point
         shell: bash
         run: |
@@ -19,4 +23,14 @@ jobs:
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5100/ | grep Portlane
           curl -fsS -F file=@web/RetailDesk.zip http://127.0.0.1:5100/api/scans | jq -e '.scan.files == 31 and (.scan.findings | length == 56)'
           node tests/compare.cjs
+          node tests/roadmap.cjs
           python3 tests/project-plans.py
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          export SITE=http://127.0.0.1:5100
+          SHOTS="$RUNNER_TEMP/screens" node tests/roadmap-browser.cjs
+          node tests/upload-browser.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portlane-retaildesk-preview
+          path: ${{ runner.temp }}/screens
+          retention-days: 7

@@ -2,7 +2,7 @@
 An evidence-linked migration planner for legacy .NET projects targeting .NET 10. Built with C#, Roslyn, SQLite, and React.
 
 ## Try the sample
-Open web/index.html in a browser for the bundled RetailDesk report. Search findings, open source evidence, inspect the example plan, and export JSON. The sample report and plan were captured from a RetailDesk scan. Download the sample ZIP to test the scanner when the server is running.
+Open web/index.html in a browser for the bundled RetailDesk report. Open **Architecture**, select RetailDesk.Web, follow its reference to RetailDesk.Core and choose **View project plan**. Open F003 for the original file and line. Select **Show all tasks** to see the full plan. The sample report and plan were captured from a RetailDesk scan. Download the sample ZIP to test the scanner when the server is running.
 
 ## Run live scans
 Install the .NET 10 SDK. From the repository root run:
@@ -64,3 +64,15 @@ node tests/compare.cjs
 The second command returns exit code 1 for new high-priority findings. Both commands return 2 for input errors and otherwise return 0. An unmatched finding in a partially analysed file is unverified, even when both scans have the same coverage limitation. Check unverified rows manually before accepting a migration.
 
 The Markdown includes file paths and rule titles. It omits source excerpts, configuration values and provider responses. Review filenames before sharing. Keep the input JSON private because it may include source code.
+
+## Planning by project
+
+**Architecture** shows who uses a project and which other projects it depends on. The project with the most distinct callers opens first. Follow a neighbouring project, inspect the reference line or open a project plan. The sample shows three callers of RetailDesk.Core. **Dependencies** covers file, bundle, asset and package usage.
+
+Portlane reads literal `ProjectReference Include` declarations directly from .csproj XML. It normalizes relative paths and matches exact archive paths. It never invokes MSBuild. The first wave contains projects without matched prerequisites outside their own circular group. Each later wave follows the latest wave it needs. Circular groups need manual review. Unresolved, dynamic and conditional references do not set the order. The graph reports truncation above 2,000 references. Check scan coverage, casing, imported targets, conditional builds and runtime dependencies before relying on the result.
+
+`POST /api/scans` returns `scan.architecture` and a separate `draft` without calling a model. **Generate migration plan** asks the configured provider to choose checks and order tasks within a wave. The server restores missing tasks, keeps verified prerequisites first, and leaves unassigned work at the end. You can switch between both orders. If generation fails the rule-based draft stays available.
+
+**Adjust effort assumptions** sets low and high person-hours per task and per additional cited finding. The four defaults are illustrative and editable. They are not historical measurements. For example, the bundled plan has 39 tasks and 56 cited findings. The lower bound starts at 39 × 1 + 17 × 0.25 = 43.25 person-hours. Review scope gaps and calibrate the inputs with your own data. The estimate applies only to the visible tasks. **Export report** includes the complete selected plan, project graph and whole-scan assumptions and totals. Invalid inputs produce a null estimate. Settings reset on the next scan or refresh.
+
+Run `node tests/roadmap.cjs` for calculations and sample mapping. With Chrome and `playwright-core@1.57.0` installed, `node tests/roadmap-browser.cjs` exercises the offline report at 390 and 1,280 pixels. Set `SITE` only for a disposable local .NET service without a configured model to also test provider failure.

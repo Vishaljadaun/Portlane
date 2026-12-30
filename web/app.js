@@ -14,7 +14,24 @@ async function api(path, options) {
 function App() {
   const [scan, setScan] = useState(example);
   const [id, setId] = useState(null);
-  const [plan, setPlan] = useState(examplePlan);
+  const [draft, setDraft] = useState(examplePlan);
+  const [aiPlan, setAiPlan] = useState(null);
+  const [useDraft, setUseDraft] = useState(true);
+  const [planError, setPlanError] = useState('');
+  const [rates, setRates] = useState(initialRates);
+  const [scope, setScope] = useState('*');
+  const [project, setProject] = useState('');
+  const graph = React.useMemo(()=>indexProjects(scan),[scan]);
+  const plan = useDraft ? draft : aiPlan;
+  const source = !id ? 'RetailDesk example' : useDraft ? 'Rule-based draft' : 'AI-assisted order';
+  function openPlan(path) {
+    setScope(path); setTab('Migration plan');
+    requestAnimationFrame(()=>document.querySelector('.roadmap')?.scrollIntoView({block:'start'}));
+  }
+  function showMap(path) {
+    setProject(path); setTab('Architecture');
+    requestAnimationFrame(()=>document.querySelector('.roadmap')?.scrollIntoView({block:'start'}));
+  }
   const [tab, setTab] = useState('Findings');
   const [picked, select] = useState(example.findings[0]);
   const [filter, setFilter] = useState('All categories');
@@ -44,7 +61,7 @@ function App() {
   const selected = findings.includes(picked) ? picked : findings[0];
   const review = reviews[id+'/'+selected?.id];
   async function scanZip(file, compare=false) {
-    setError(''); setNotice('');
+    setError(''); setNotice(''); setPlanError('');
     if (file && (!file.size || file.size > 10000000)) {
       setError('Choose a nonempty ZIP up to 10 MB. Exclude bin, obj, packages and node_modules when creating it.'); return;
     }
@@ -60,12 +77,18 @@ function App() {
       setNotice('Scanned ' + file.name + ' · ' + result.scan.files + ' source files · ' + result.scan.findings.length + ' findings');
       setComparison(compare ? {before:scan.name,after:result.scan.name,rows:compareScans(scan,result.scan)} : null);
       setReviews({});
-      setFocus('All');setScan(result.scan);setId(result.id);setPlan(null);select(result.scan.findings[0]);setTab(compare?'Changes':'Findings');setFilter('All categories');setSearch('');
+      setFocus('All');setScan(result.scan);setId(result.id);setDraft(result.draft || null); setAiPlan(null); setUseDraft(true);
+      setProject(''); setScope('*'); setRates(initialRates);
+      select(result.scan.findings[0]);setTab(compare?'Changes':'Findings');setFilter('All categories');setSearch('');
     } catch(e){setError(e.message);} finally{setBusy('');}
   }
   async function generate(){
-    setBusy('Generating plan…');setError('');
-    try{setPlan(await api('/api/scans/'+id+'/plan',{method:'POST'}));}catch(e){setError(e.message);}finally{setBusy('');}
+    setBusy('Generating plan…'); setPlanError(''); setError('');
+    try {
+      setAiPlan(await api('/api/scans/'+id+'/plan',{method:'POST'}));
+      setUseDraft(false);
+    } catch(e) { setPlanError(e.message); }
+    finally { setBusy(''); }
   }
   async function explainFinding(){
     const key=id+'/'+selected.id;
@@ -76,16 +99,22 @@ function App() {
     } catch(e){setError(e.message);} finally{setBusy('');}
   }
   function exportPlan(){
-    const blob=new Blob([JSON.stringify({project:scan.name,findings:scan.findings,coverage:scan.coverage,usage:scan.usage,comparison,reviews,plan},null,2)],{type:'application/json'});
+    const report = {project:scan.name, projects:scan.projects, architecture:scan.architecture,
+      findings:scan.findings, coverage:scan.coverage, usage:scan.usage, comparison, reviews, plan,
+      planSource: plan ? source : null, illustrativeEffort: plan ? effortRange(plan.phases, rates) : null};
+    const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob), a=document.createElement('a');a.href=url;a.download=scan.name+'-migration.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return html`<header><div className="brand"><i className="mark" aria-hidden="true"></i>Portlane</div><span className="headerline"></span><span>Migration workspace</span><div className="provider">${provider?provider.provider:'Sample workspace'}</div></header>
-  <main><section className="hero"><div><p className="eyebrow">.NET MODERNIZATION</p><h1>Migration workspace<span>.</span></h1><p>Find .NET, JavaScript, jQuery and Bootstrap migration issues in your project.</p><div className="actions"><label className="primary upload-control">Upload ZIP<input type="file" aria-label="Upload ZIP" disabled=${!!busy} onChange=${event=>{const file=event.currentTarget.files[0];event.currentTarget.value='';if(file)scanZip(file);}}/></label><button className="sample-control" disabled=${!!busy} onClick=${()=>scanZip(null)}>Scan sample ZIP</button><a href="RetailDesk.zip" download>Download RetailDesk ZIP</a></div><small>Source ZIP · up to 10 MB</small></div><div className="art" aria-hidden="true"><i></i><i></i><i></i><b>.NET</b></div></section>
+  <main><section className="hero"><div><p className="eyebrow">.NET MODERNIZATION</p><h1>Migration workspace<span>.</span></h1><p>Trace .NET dependencies, review frontend risks and plan your migration in dependency order.</p><div className="actions"><label className="primary upload-control">Upload ZIP<input type="file" aria-label="Upload ZIP" disabled=${!!busy} onChange=${event=>{const file=event.currentTarget.files[0];event.currentTarget.value='';if(file)scanZip(file);}}/></label><button className="sample-control" disabled=${!!busy} onClick=${()=>scanZip(null)}>Scan sample ZIP</button><a href="RetailDesk.zip" download>Download RetailDesk ZIP</a></div><small>Source ZIP · up to 10 MB</small></div><div className="art" aria-hidden="true"><i></i><i></i><i></i><b>.NET</b></div></section>
   ${(busy || error || notice) && html`<div role="status" className="notice">${busy || error || notice}</div>`}
   <section className="summary"><div><p className="eyebrow">${id?'PROJECT':'SAMPLE PROJECT'}</p><h2>${scan.name}</h2></div><div><span>Source files</span><strong>${scan.files}</strong></div><div><span>Findings</span><strong>${scan.findings.length}</strong></div><div><span>Migration target</span><strong>.NET 10</strong></div></section>
-  ${scan.projects?.length > 0 && html`<section aria-label="Detected projects"><b>Detected projects</b><ul>${scan.projects.map(p=>html`<li key=${p.path}>${p.path} · ${p.kind}</li>`)}</ul></section>`}
+  ${graph.rows.length > 0 && html`<div className="map-invite">
+    <span><b>${graph.rows.length} projects</b> · ${graph.rows.at(-1).wave} migration ${graph.rows.at(-1).wave===1?'wave':'waves'}</span>
+    <button className="path-btn" onClick=${()=>showMap(project)}>Explore project map →</button>
+  </div>`}
   ${id && html`<label className="compare upload-control">Compare revised ZIP<input type="file" aria-label="Compare revised ZIP" disabled=${!!busy} onChange=${e=>{const f=e.target.files[0];e.target.value='';if(f)scanZip(f,true);}}/></label>`}
-  <nav aria-label="Report views">${['Findings','Migration plan',...(scan.coverage?['Coverage','Dependencies',...(id?['Changes']:[])]:[])].map(t=>html`<button key=${t} aria-pressed=${t===tab} onClick=${()=>setTab(t)}>${t}</button>`)}<button className="export" onClick=${exportPlan}>Export report ↓</button></nav>
+  <nav aria-label="Report views">${['Findings','Architecture','Migration plan',...(scan.coverage?['Coverage','Dependencies',...(id?['Changes']:[])]:[])].map(t=>html`<button key=${t} aria-pressed=${t===tab} onClick=${()=>setTab(t)}>${t}</button>`)}<button className="export" onClick=${exportPlan}>Export report ↓</button></nav>
   ${tab==='Findings'?html`<section className="split"><article><div className="heading"><h2>Source findings</h2><span className="number">${findings.length}</span></div><div className="priority-picks" role="group" aria-label="Finding priority">
     ${['All','High priority','Needs review'].map(group=>html`<button key=${group} aria-pressed=${group===focus} onClick=${()=>focusGroup(group)}>
       <span>${group}</span><b>${scan.findings.filter(f=>inGroup(f,group)).length}</b></button>`)}
@@ -95,10 +124,15 @@ function App() {
     ${id && html`<section className="review"><h3>Finding review</h3>${!review ? html`<p>The provider receives the rule, location, suggested edit and verification guidance.</p><button disabled=${!!busy} onClick=${explainFinding}>Explain and preview fix</button>` : html`<small>${review.source}</small><p>${review.explanation}</p><p><b>Check first</b> · ${review.assumption}</p>
     ${review.edit ? html`<pre className="diff"><del>− ${review.edit.before}</del><ins>+ ${review.edit.after}</ins></pre>` : html`<p>A specific edit needs more evidence at this call site.</p>`}<p><b>Verify</b> · ${review.verify}</p>`}</section>`}
     <div className="meta"><span>Rule category</span><b>${selected.category}</b></div><div className="meta"><span>Evidence ID</span><code>${selected.id}</code></div>`:html`<p>No source evidence available.</p>`}</aside></section>`
+  :tab==='Architecture'?html`<${ArchitectureView} graph=${graph} selected=${project} pick=${setProject}
+    openPlan=${openPlan} inspect=${inspect}/>`
   :tab==='Coverage'?html`<${CoverageView} files=${scan.coverage}/>`
   :tab==='Dependencies'?html`<${UsageView} map=${scan.usage}/>`
   :tab==='Changes'?html`<${ChangesView} key=${id} comparison=${comparison} inspect=${inspect}/>`
-  :html`<section className="plan"><div className="heading"><h2>${id?'Migration plan':'Example migration plan'}</h2></div>${plan?plan.phases.map((p,i)=>html`<article key=${i}><p className="eyebrow">PHASE ${i+1}</p><h3>${p.title}</h3><p>${p.action}</p><p><b>Verify</b> · ${p.test}</p>${p.evidence.map(e=>html`<button className="chip" key=${e} onClick=${()=>inspect(scan.findings.find(f=>f.id===e))}>${e}</button>`)}</article>`):html`<p>Generate ordered migration steps and verification checks from your scan.</p><p className="file">${provider?.provider==='Groq'?'Groq receives project roles and paths, evidence IDs, and candidate tasks and checks. These can include configuration key names.':'Generation uses the AI provider configured on the server.'}</p><button className="primary" disabled=${!!busy || !scan.findings.length} onClick=${generate}>Generate migration plan</button>`}${plan && !plan.phases.length && html`<p>No migration steps for this scan.</p>`}</section>`}
+  :html`<${PlanView} scan=${scan} plan=${plan} graph=${graph} source=${source} scope=${scope}
+    filter=${setScope} inspect=${inspect} showMap=${showMap} rates=${rates} changeRates=${setRates}
+    canGenerate=${!!id && !aiPlan && scan.findings.length>0} generate=${generate} error=${planError}
+    switchOrder=${aiPlan && draft ? ()=>setUseDraft(current=>!current) : null} busy=${busy} provider=${provider}/>`}
   </main><footer>Portlane <span> .NET migration workspace</span></footer>`;
 }
 ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
